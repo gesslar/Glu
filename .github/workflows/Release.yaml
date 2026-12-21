@@ -50,3 +50,11 @@ jobs:
             "$version" \
             build/Glu-min.lua build/Glu-single.lua \
             Glu.docs.tar.gz Glu.library.tar.gz
+
+  PublishNPM:
+    needs: Release
+    uses: gesslar/Maint/.github/workflows/PublishNPM.yaml@main
+    permissions:
+      contents: read
+    secrets:
+      NPM_GITHUB_CD_ACCESS_TOKEN: ${{ secrets.NPM_GITHUB_CD_ACCESS_TOKEN }}
