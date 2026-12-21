@@ -29,6 +29,10 @@
   "author": {
     "name": "gesslar"
   },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gesslar/Glu.git"
+  },
   "license": "0BSD",
   "devDependencies": {
     "@gesslar/bedoc": "^2.1.3",
