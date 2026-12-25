@@ -51,10 +51,93 @@ jobs:
             build/Glu-min.lua build/Glu-single.lua \
             Glu.docs.tar.gz Glu.library.tar.gz
 
-  PublishNPM:
+  PackageNPM:
     needs: Release
-    uses: gesslar/Maint/.github/workflows/PublishNPM.yaml@main
+    runs-on: ubuntu-latest
     permissions:
       contents: read
-    secrets:
-      NPM_GITHUB_CD_ACCESS_TOKEN: ${{ secrets.NPM_GITHUB_CD_ACCESS_TOKEN }}
+    outputs:
+      should_publish: ${{ steps.version.outputs.should_publish }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Check npm version
+        id: version
+        # Retain Maint's policy: never publish an existing or older version.
+        # Glu already exists, so a registry error should fail, not mean "new package".
+        run: |
+          set -euo pipefail
+          npm view @gesslar/glu versions dist-tags.latest --json \
+            --registry=https://registry.npmjs.org > "$RUNNER_TEMP/glu-registry.json"
+          node - "$(realpath "$(type -P npm)")" "$RUNNER_TEMP/glu-registry.json" <<'NODE'
+          const { createRequire } = require('node:module');
+          const { appendFileSync, readFileSync } = require('node:fs');
+          const semver = createRequire(process.argv[2])('semver');
+          const local = require('./package.json');
+          const remote = JSON.parse(readFileSync(process.argv[3], 'utf8'));
+          const latest = remote['dist-tags.latest'];
+          if (local.name !== '@gesslar/glu' || !semver.valid(local.version) ||
+              !semver.valid(latest) || !Array.isArray(remote.versions)) {
+            throw new Error('Unexpected Glu package or registry metadata');
+          }
+          const publish = !remote.versions.includes(local.version) &&
+            semver.gt(local.version, latest);
+          if (!publish) {
+            console.log(`::notice::Skipping npm publish (local: ${local.version}; latest: ${latest}).`);
+          }
+          appendFileSync(process.env.GITHUB_OUTPUT, `should_publish=${publish}\n`);
+          NODE
+      - uses: actions/setup-python@v7
+        if: steps.version.outputs.should_publish == 'true'
+        with:
+          python-version: '3.x'
+      - name: Build npm tarball
+        if: steps.version.outputs.should_publish == 'true'
+        run: |
+          npm ci
+          mkdir -p "$RUNNER_TEMP/glu-npm"
+          npm pack --pack-destination "$RUNNER_TEMP/glu-npm"
+      - name: Upload npm tarball
+        if: steps.version.outputs.should_publish == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: glu-npm-tarball
+          path: ${{ runner.temp }}/glu-npm/*.tgz
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+          overwrite: true
+
+  PublishNPM:
+    needs: PackageNPM
+    if: needs.PackageNPM.outputs.should_publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: glu-npm-tarball
+          path: ${{ runner.temp }}/glu-npm
+      - name: Publish with npm Trusted Publishing
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          tarballs=("$RUNNER_TEMP"/glu-npm/gesslar-glu-*.tgz)
+          if (( ${#tarballs[@]} != 1 )); then
+            echo "::error::Expected exactly one Glu npm tarball"
+            exit 1
+          fi
+          npm publish "${tarballs[0]}" --access public --ignore-scripts \
+            --registry=https://registry.npmjs.org
