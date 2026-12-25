@@ -32,6 +32,12 @@
   {
     "isActive": "yes",
     "isFolder": "no",
+    "name": "debug",
+    "script": ""
+  },
+  {
+    "isActive": "yes",
+    "isFolder": "no",
     "name": "dependency_install",
     "script": ""
   },
