@@ -11,6 +11,8 @@ jobs:
   Quality:
     uses: gesslar/Maint/.github/workflows/QualityMudlet.yaml@main
     secrets: inherit
+    permissions:
+      contents: read
     with:
       # leave me alone. i know this is 'no'. _i typed it myself_,
       # __with my fingers__. go find something real to lint about.
