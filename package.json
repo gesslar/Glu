@@ -35,9 +35,9 @@
   },
   "license": "0BSD",
   "devDependencies": {
-    "@gesslar/bedoc": "^2.1.4",
-    "@gesslar/muddy": "^3.4.0",
-    "@gesslar/toolkit": "^6.0.3"
+    "@gesslar/bedoc": "^3.1.0",
+    "@gesslar/muddy": "^3.6.1",
+    "@gesslar/toolkit": "^6.0.6"
   },
   "files": [
     "README.md",
@@ -48,9 +48,6 @@
     "src/resources",
     "!src/resources/test"
   ],
-  "allowScripts": {
-    "@gesslar/toolkit": true
-  },
   "publishConfig": {
     "access": "public"
   }
